@@ -16,6 +16,7 @@
 - **模型防 fallback**：记录 expected model 和 actual model，模型不匹配、空响应、无效模型、Stage 2 parse failure 都会失败。
 - **本地 HTML 报告**：HTML export 只读 artifacts，不调用模型，不改写主席答案。
 - **结构化 validate**：`validate` 会检查文件完整性、模型一致性、subagent evidence 和 schema contract **（注释：数据结构契约，规定 JSON 文件必须包含哪些字段以及字段类型）**。
+- **只读 stats**：`stats` 聚合历史 run 的 Stage 2 互评，输出同侪偏好统计；不调用模型，不往 run 目录写回，不合成总分。
 
 ## Quickstart
 
@@ -109,6 +110,8 @@ PY
 触发边界：LCT 只在用户明确说 `LCT`、`council run`、`委员会`、`智囊团`、`主席综合` 或要求可复盘综合答案时使用。单独说“Trae 多模型”或“用 Trae 多模型做/评估/分析”不触发 LCT，优先交给 raw fanout。
 
 明确说“启用 debate”“开质询轮”“让成员答辩”“加一轮反驳”“challenge”“rebuttal”“互相挑战”或“让成员回应批评后再综合”时，外层 Agent 必须在 run 命令追加 `--debate`。只说“多模型讨论”“多模型评估”“深入评估”或“更严格评审”不自动启用 debate。
+
+明确说“看 stats”“横评”“同侪偏好”“阵容统计”“互评统计”时，外层 Agent 必须跑 `llm-council-for-trae stats`，不要新开 council run，不要把结果写进单次 HTML。只说“排行榜”“最强模型”不自动跑 stats。
 
 输入边界短例：
 
@@ -320,6 +323,8 @@ chairman: DeepSeek-V4-Pro
 
 可选质询轮通过 `--debate` 启用。启用后，CLI 会在 Stage 2 匿名互评之后、Stage 3 主席综合之前生成 Stage 2.5：每个有效 Stage 1 成员只看到针对自己的匿名批评材料，并输出一份答辩。未传 `--debate` 时不会生成 `stage2_5/`，现有 Stage 1 / 2 / 3 prompt 和 artifact 结构保持旧路径。自然语言入口必须把“启用 debate / 质询 / 答辩 / 反驳 / challenge / rebuttal / 互相挑战 / 让成员回应批评后再综合”映射为 run 命令追加 `--debate`；“多模型讨论 / 多模型评估 / 深入评估 / 更严格评审”默认仍走普通三阶段。
 
+`stats` 是独立只读命令：扫描 artifact store 里已有 run 的 terminal manifest，按评审员重算位次、剔除自评、输出归一化同侪偏好和可靠性表。它不调用模型，不向任何 run 目录写入，也不把跨 run 统计写进单次 council HTML。报告头部强制声明「同侪偏好统计，非客观能力评测」；n < 5 标「样本不足」；禁止合成总分，禁止「第一名 / 最强」措辞。表格默认按样本量 n 降序，`--sort` 才切换到平均位次 / 归一化位次 / 首位率。自然语言入口必须把“看 stats / 横评 / 同侪偏好 / 阵容统计 / 互评统计”映射为 `llm-council-for-trae stats`；只说“排行榜 / 最强模型”不自动跑 stats。
+
 如果用户明确要挑成员或指定主席，外层 Agent 可以进入 agent-assisted 自选模型路径：先读取当前模型清单，必要时用 `AskUserQuestionTool` 展示选择卡片；工具不可用时使用文本 fallback。该路径必须调用独立参数 `--selected-members` / `--selected-chairman`，不要复用原生 `--members`。原生 `--members` 是 power-user 精确路径，给几个跑几个，不补足、不裁剪；agent-assisted 自选路径才会归一化到 3 并记录 `selection_surface=agent_assisted`、用户请求、解析结果、补足成员、裁剪成员和最终 config。
 
 模型选择意图边界必须分清。用户只问“有什么模型”时，只展示 `models --recommend --json` / 当前模型清单和推荐套装，不擅自启动 run。用户说“我想指定模型”“我想自己选模型”“想挑成员/指定主席/比较模型阵容”，但想指定模型但没有给具体模型时，外层 Agent 应先读取当前模型清单和推荐阵容，再追问用户或给文本 fallback；拿到选择后再传 `--selected-members/--selected-chairman`。`--selected-chairman` 当前不能单独出现；如果只想指定主席且成员保持默认，需明确改用原生 `--members/--chairman` 并说明这是 power-user 精确路径。
@@ -385,6 +390,7 @@ HTML export 是独立步骤。主席模型只负责 Stage 3 综合，HTML 只负
 | `llm-council-for-trae validate <run_id> --json` | 校验 artifact 完整性、模型一致性和 schema contract | 否 |
 | `llm-council-for-trae replay <run_id> --stage stage3` | 打印已保存 prompt，方便复查 | 否 |
 | `llm-council-for-trae export <run_id> --format html --json` | 从 artifacts 重新生成 HTML | 否 |
+| `llm-council-for-trae stats --json` | 只读聚合历史 manifest 的同侪偏好统计，写出 `stats-report.md` | 否 |
 | `llm-council-for-trae raw ...` | 受限只读 escape hatch **（注释：安全出口，允许少量底层命令透传）** | 取决于子命令，默认只允许只读 |
 
 查看完整参数：
@@ -393,6 +399,7 @@ HTML export 是独立步骤。主席模型只负责 Stage 3 综合，HTML 只负
 llm-council-for-trae --help
 llm-council-for-trae run --help
 llm-council-for-trae replay --help
+llm-council-for-trae stats --help
 ```
 
 ## Legacy / Experimental Subagent Profile

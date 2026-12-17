@@ -1,6 +1,6 @@
 ---
 name: llm-council-for-trae
-description: 当用户要求安装/更新 LCT、从 GitHub main 全局安装最新版 LCT、使用 LCT、跑 LCT、council run、用委员会回答、用智囊团回答，或需要 LLM-Council-for-Trae 生成可复盘综合答案时使用。默认在干净问题 workspace 中调用全局安装的 llm-council-for-trae CLI，运行后必须 validate，并汇报最终答案与 HTML artifact。
+description: 当用户要求安装/更新 LCT、从 GitHub main 全局安装最新版 LCT、使用 LCT、跑 LCT、council run、用委员会回答、用智囊团回答，需要 LLM-Council-for-Trae 生成可复盘综合答案，或要求查看历史 run 的同侪偏好统计 / 横评 / stats 时使用。默认在干净问题 workspace 中调用全局安装的 llm-council-for-trae CLI，运行后必须 validate，并汇报最终答案与 HTML artifact。
 ---
 
 # LLM-Council-for-Trae Workflow
@@ -10,6 +10,8 @@ description: 当用户要求安装/更新 LCT、从 GitHub main 全局安装最�
 当用户说“安装 LCT”“更新 LCT”“从 GitHub main 全局安装最新版 LCT”“使用 LCT”“跑 LCT”“council run”“用委员会回答”“用智囊团回答”“主席综合”或明确要求 `LLM-Council-for-Trae` 时触发。单独说“Trae 多模型”或“用 Trae 多模型做/评估/分析”不触发本 Skill，优先交给 raw fanout。
 
 当用户明确说“启用 debate”“开质询轮”“让成员答辩”“加一轮反驳”“challenge”“rebuttal”“互相挑战”或“让成员回应批评后再综合”时，仍按本 Skill 触发，并且 run 命令必须追加 `--debate`。只说“多模型讨论”“多模型评估”“深入评估”或“更严格评审”不自动启用 debate；普通 LCT run 保持 Stage 1 / Stage 2 / Stage 3 三阶段，不追加 `--debate`。
+
+当用户明确说“看 stats”“横评”“同侪偏好”“阵容统计”“互评统计”时，仍按本 Skill 触发，但不要新开 council run，只执行 `llm-council-for-trae stats`。只说“排行榜”“最强模型”不自动跑 stats。
 
 ## Global Install / Update From GitHub Main
 
@@ -269,6 +271,14 @@ llm-council-for-trae run \
 
 如果用户明确要求 debate / 质询 / 答辩 / 反驳，在 run 命令末尾追加独立参数 `--debate`。不要把 `--debate` 写入 `_lct_question.md`，也不要把“多模型讨论”自动扩大成 debate。
 
+如果用户明确要求看 stats / 横评 / 同侪偏好 / 阵容统计 / 互评统计，不要新开 council run，执行：
+
+```bash
+llm-council-for-trae stats --json
+```
+
+需要 HTML 报告时再追加 `--html`。`--output` 默认当前目录，且不得指向 run store。stats 只读 terminal manifest，不调用模型，不向任何 run 目录写入，不把结果写进单次 council HTML。报告必须带免责声明「同侪偏好统计，非客观能力评测」；n < 5 标「样本不足」；不得合成总分，不得使用「第一名 / 最强」措辞。只说“排行榜 / 最强模型”不自动跑 stats。
+
 如果 Preflight 触发 runtime override，run 和 validate 必须都显式使用同一个 runtime command：
 
 ```bash
@@ -396,6 +406,9 @@ cat ".llm-council-for-trae/runs/$FINAL_RUN_ID/stage3/final.md"
 - 不要在 LCT 源码 repo 中跑用户问题；切换到干净问题 workspace。
 - 不要修改 `.llm-council-for-trae/` 中的 artifacts；只读，必要时复制最终答案到 workspace 根目录。
 - 不要把 fake runtime、fixture、单元测试或非 live 路径说成 live `traecli` smoke。
+- stats 只读历史 manifest，不向任何 run 目录写入，不调用模型。
+- 不得把 stats 结果写进单次 council HTML。
+- 不得合成总分，不得使用「第一名 / 最强」措辞；n < 5 必须标「样本不足」。
 
 ## Failure Handling
 

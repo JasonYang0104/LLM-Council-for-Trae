@@ -373,6 +373,42 @@ class GlobalInstallSkillDocsTests(unittest.TestCase):
                 for term in required_terms:
                     self.assertIn(term, text)
 
+    def test_readme_and_skill_document_stats_readonly_contract(self):
+        required_terms = [
+            "看 stats",
+            "横评",
+            "同侪偏好",
+            "阵容统计",
+            "互评统计",
+            "llm-council-for-trae stats",
+            "同侪偏好统计，非客观能力评测",
+            "样本不足",
+            "不自动跑 stats",
+        ]
+        for relative in [
+            "README.md",
+            "skills/llm-council-for-trae/SKILL.md",
+            ".trae/skills/llm-council-for-trae/SKILL.md",
+        ]:
+            with self.subTest(relative=relative):
+                text = self.read_text(relative)
+                for term in required_terms:
+                    self.assertIn(term, text)
+        skill_terms = [
+            "不向任何 run 目录写入",
+            "不得把 stats 结果写进单次 council HTML",
+            "不得合成总分",
+            "第一名 / 最强",
+        ]
+        for relative in [
+            "skills/llm-council-for-trae/SKILL.md",
+            ".trae/skills/llm-council-for-trae/SKILL.md",
+        ]:
+            with self.subTest(relative=relative):
+                text = self.read_text(relative)
+                for term in skill_terms:
+                    self.assertIn(term, text)
+
     def test_readme_and_skill_debate_index_and_warning_contract(self):
         required_terms = [
             "debate_enabled",
