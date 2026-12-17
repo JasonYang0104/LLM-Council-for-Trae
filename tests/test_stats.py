@@ -216,7 +216,15 @@ class StatsUnitTests(unittest.TestCase):
         report = aggregate([facts])
         self.assertTrue(all(row.n < SAMPLE_THRESHOLD for row in report.peer_preference))
         self.assertTrue(all(row.sample_insufficient for row in report.peer_preference))
+        self.assertTrue(all(row.sample_insufficient for row in report.reliability))
         markdown = render_markdown(report)
+        reliability_md = markdown.split("## 可靠性", 1)[1].split("## 切片", 1)[0]
+        self.assertIn("| 模型 | 样本 |", reliability_md)
+        self.assertIn("样本不足", reliability_md)
+        html = render_html_report(report)
+        reliability_html = html.split("<h2>可靠性</h2>", 1)[1].split("<h2>切片：genre</h2>", 1)[0]
+        self.assertIn("insufficient", reliability_html)
+        self.assertIn("样本不足", reliability_html)
         self.assertIn("样本不足", markdown)
         self.assertNotIn("最强", markdown)
         self.assertNotIn("第一名", markdown)
@@ -376,8 +384,28 @@ class StatsStoreAndCliTests(unittest.TestCase):
             ["stats", "--store", str(self.store), "--output", str(self.output), "--run-id", "run-ok-a", "run-failed", "--json"]
         )
         self.assertEqual(args.command, "stats")
+        self.assertEqual(args.store, str(self.store))
         self.assertEqual(args.run_ids, ["run-ok-a", "run-failed"])
         self.assertTrue(args.json_output)
+        parent_store = parser.parse_args(["--store", str(self.store), "stats", "--output", str(self.output)])
+        self.assertEqual(parent_store.store, str(self.store))
+        stdout = io.StringIO()
+        with patch("sys.stdout", stdout):
+            parent_code = main(
+                [
+                    "--store",
+                    str(self.store),
+                    "stats",
+                    "--output",
+                    str(self.output),
+                    "--run-id",
+                    "run-ok-a",
+                    "--json",
+                ]
+            )
+        self.assertEqual(parent_code, 0)
+        parent_payload = json.loads(stdout.getvalue())
+        self.assertEqual(parent_payload["included_run_ids"], ["run-ok-a"])
         stdout = io.StringIO()
         with patch("sys.stdout", stdout):
             code = main(

@@ -331,14 +331,14 @@ def render_markdown(report: StatsReport) -> str:
             "",
             "## 可靠性",
             "",
-            "| 模型 | Stage 1 尝试 | 失败率 | 超时率 | Stage 2 评审 | parse 失败率 | 被 backfill 顶替 | 担任 backfill | 主席场次 | 主席 fallback 率 |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| 模型 | 样本 | Stage 1 尝试 | 失败率 | 超时率 | Stage 2 评审 | parse 失败率 | 被 backfill 顶替 | 担任 backfill | 主席场次 | 主席 fallback 率 |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     if report.reliability:
         lines.extend(_reliability_markdown_rows(report.reliability))
     else:
-        lines.append("| — | 0 | — | — | 0 | — | 0 | 0 | 0 | — |")
+        lines.append("| — | 样本不足 | 0 | — | — | 0 | — | 0 | 0 | 0 | — |")
     lines.extend(["", "## 切片：genre", ""])
     lines.extend(_slice_peer_markdown(report.peer_by_genre, "genre"))
     lines.extend(["", "## 切片：runtime_backend", ""])
@@ -433,7 +433,7 @@ th {{ background: #f0f4f8; }}
 </table>
 <h2>可靠性</h2>
 <table>
-<thead><tr><th>模型</th><th>Stage 1 尝试</th><th>失败率</th><th>超时率</th><th>Stage 2 评审</th><th>parse 失败率</th><th>被 backfill 顶替</th><th>担任 backfill</th><th>主席场次</th><th>主席 fallback 率</th></tr></thead>
+<thead><tr><th>模型</th><th>样本</th><th>Stage 1 尝试</th><th>失败率</th><th>超时率</th><th>Stage 2 评审</th><th>parse 失败率</th><th>被 backfill 顶替</th><th>担任 backfill</th><th>主席场次</th><th>主席 fallback 率</th></tr></thead>
 <tbody>{reliability_rows}</tbody>
 </table>
 <h2>切片：genre</h2>
@@ -799,8 +799,9 @@ def _reliability_markdown_rows(rows: list[ReliabilityRow]) -> list[str]:
     out: list[str] = []
     for row in rows:
         out.append(
-            "| {model} | {s1} | {fail} | {timeout} | {s2} | {parse} | {replaced} | {served} | {chair} | {fb} |".format(
+            "| {model} | {sample} | {s1} | {fail} | {timeout} | {s2} | {parse} | {replaced} | {served} | {chair} | {fb} |".format(
                 model=row.model,
+                sample=_sample_label(row.sample_insufficient),
                 s1=row.stage1_attempts,
                 fail=_rate_cell(row.stage1_failure_rate),
                 timeout=_rate_cell(row.stage1_timeout_rate),
@@ -872,15 +873,20 @@ def _empty_peer_html_row(extra: str | None = None) -> str:
 
 
 def _empty_reliability_html_row() -> str:
-    return "<tr><td>—</td><td>0</td><td>—</td><td>—</td><td>0</td><td>—</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>"
+    return (
+        "<tr><td>—</td><td class='insufficient'>样本不足</td><td>0</td><td>—</td><td>—</td>"
+        "<td>0</td><td>—</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>"
+    )
 
 
 def _reliability_html_rows(rows: list[ReliabilityRow]) -> list[str]:
     out: list[str] = []
     for row in rows:
+        sample_class = " class='insufficient'" if row.sample_insufficient else ""
         out.append(
             "<tr>"
             f"<td>{html.escape(row.model)}</td>"
+            f"<td{sample_class}>{html.escape(_sample_label(row.sample_insufficient))}</td>"
             f"<td>{row.stage1_attempts}</td>"
             f"<td>{html.escape(_rate_cell(row.stage1_failure_rate))}</td>"
             f"<td>{html.escape(_rate_cell(row.stage1_timeout_rate))}</td>"

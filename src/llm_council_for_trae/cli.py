@@ -109,7 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     raw_p.set_defaults(func=cmd_raw)
 
     stats_p = sub.add_parser("stats", help="Read-only peer-preference stats from historical run manifests.")
-    stats_p.add_argument("--store", help="Run store base directory. Default: .llm-council-for-trae/runs in cwd.")
+    stats_p.add_argument("--store", default=argparse.SUPPRESS, help="Run store base directory. Default: .llm-council-for-trae/runs in cwd.")
     stats_p.add_argument("--run-id", dest="run_ids", nargs="+", action="extend", help="Limit aggregation to these run ids.")
     stats_p.add_argument("--output", help="Directory for stats-report.md (and optional json/html). Default: cwd. Must not be inside the run store.")
     stats_p.add_argument("--html", action="store_true", help="Also write stats-report.html next to the markdown report.")
