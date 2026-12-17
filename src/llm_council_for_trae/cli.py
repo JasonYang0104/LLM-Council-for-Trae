@@ -15,6 +15,7 @@ from .model_selection import DEFAULT_MEMBER_COUNT, ModelChoice, normalize_user_m
 from .models import doctor as runtime_doctor
 from .models import get_models
 from .runtime import RunLease
+from .stats import SORT_CHOICES, assert_output_outside_store, build_stats_report, report_to_json, write_stats_reports
 from .store import ArtifactStore, resolve_store_base
 from .subagents import inspect_subagents
 from .utils import DEFAULT_TRAECLI, PROJECT_ROOT, read_text, run_command, utc_now
@@ -106,6 +107,20 @@ def build_parser() -> argparse.ArgumentParser:
     raw_p.add_argument("--json", dest="json_output", action="store_true", default=argparse.SUPPRESS)
     raw_p.add_argument("args", nargs=argparse.REMAINDER)
     raw_p.set_defaults(func=cmd_raw)
+
+    stats_p = sub.add_parser("stats", help="Read-only peer-preference stats from historical run manifests.")
+    stats_p.add_argument("--store", help="Run store base directory. Default: .llm-council-for-trae/runs in cwd.")
+    stats_p.add_argument("--run-id", dest="run_ids", nargs="+", action="extend", help="Limit aggregation to these run ids.")
+    stats_p.add_argument("--output", help="Directory for stats-report.md (and optional json/html). Default: cwd. Must not be inside the run store.")
+    stats_p.add_argument("--html", action="store_true", help="Also write stats-report.html next to the markdown report.")
+    stats_p.add_argument(
+        "--sort",
+        choices=list(SORT_CHOICES),
+        default="n",
+        help="Peer-preference table sort column. Default: n (sample size, descending).",
+    )
+    stats_p.add_argument("--json", dest="json_output", action="store_true", default=argparse.SUPPRESS)
+    stats_p.set_defaults(func=cmd_stats)
 
     return parser
 
@@ -223,6 +238,25 @@ def cmd_replay(args: argparse.Namespace) -> int:
     content = read_text(path)
     payload = {"run_id": args.run_id, "stage": args.stage, "path": relative, "content": content}
     return emit(payload, args.json_output, text=content)
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    store_base = resolve_store_base(args.store)
+    output_dir = Path(args.output).expanduser().resolve() if args.output else Path.cwd().resolve()
+    assert_output_outside_store(output_dir, store_base)
+    report = build_stats_report(store_base, run_ids=getattr(args, "run_ids", None), sort_by=args.sort)
+    paths = write_stats_reports(
+        report,
+        output_dir,
+        write_json_file=bool(args.json_output),
+        write_html_file=bool(getattr(args, "html", False)),
+    )
+    payload = report_to_json(report) | {"paths": paths}
+    text = (
+        f"stats included={len(report.included_run_ids)} excluded={len(report.excluded_runs)} "
+        f"-> {paths['markdown']}"
+    )
+    return emit(payload, args.json_output, text=text)
 
 
 def cmd_raw(args: argparse.Namespace) -> int:
